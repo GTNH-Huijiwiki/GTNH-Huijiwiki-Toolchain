@@ -18,6 +18,38 @@ OUTPUT_IDENTIFIERS = {
 OUTPUT_SOURCES = {
     'alkalus.main.nei.NEI_Handler_Distillery',
 }
+# MobsInfo 按掉落类别分字段导出；合并为产物后查询、关联与分桶沿用通用逻辑，类别记在物品上。
+# 元组顺序即合并后的产物顺序。
+DROP_FIELDS = {
+    'mobsinfo.mobhandler': (
+        ('normalDrops', 'normal'), ('rareDrops', 'rare'),
+        ('additionalDrops', 'additional'), ('infernalDrops', 'infernal'),
+    ),
+    'mobsinfo.mobhandlerinfernal': (
+        ('eliteItems', 'elite'), ('ultraItems', 'ultra'), ('infernoItems', 'inferno'),
+    ),
+    'mobsinfo.mobhandlerfishing': (
+        ('fishItems', 'fish'), ('junkItems', 'junk'), ('treasureItems', 'treasure'),
+    ),
+}
+
+
+def _tag_drop(entry, drop_type):
+    if isinstance(entry, list):
+        return [_tag_drop(candidate, drop_type) for candidate in entry]
+    item = dict(entry) if isinstance(entry, dict) else {'key': entry}
+    item['dropType'] = drop_type
+    return item
+
+
+def _merge_drops(recipe, fields):
+    present = [(field, drop_type) for field, drop_type in fields if field in recipe]
+    if not present:
+        return
+    outputs = list(recipe.get('outputItems') or [])
+    for field, drop_type in present:
+        outputs.extend(_tag_drop(entry, drop_type) for entry in recipe.pop(field) or [])
+    recipe['outputItems'] = outputs
 
 
 def normalize_recipe_roles(recipe, metadata):
@@ -29,6 +61,8 @@ def normalize_recipe_roles(recipe, metadata):
     """
     source = metadata.get('source') or ''
     identifier = metadata.get('identifier') or ''
+    if identifier in DROP_FIELDS:
+        _merge_drops(recipe, DROP_FIELDS[identifier])
     others = recipe.get('otherItems')
     if not others:
         return

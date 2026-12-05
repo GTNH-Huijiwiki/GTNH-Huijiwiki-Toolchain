@@ -46,6 +46,32 @@ class RecipeRoleTests(unittest.TestCase):
         self.assertEqual(recipe['outputItems'][1], {'key': 'dust', 'chance': 1000})
         self.assertNotIn('otherItems', recipe)
 
+    def test_drop_categories_become_tagged_outputs_in_order(self):
+        recipe = {'inputItems': ['minecraft:spawn_egg:54'],
+                  'rareDrops': [{'key': 'iron', 'chance': 83}],
+                  'normalDrops': [{'key': 'flesh', 'lootable': True}],
+                  'additionalDrops': []}
+        metadata = {'identifier': 'mobsinfo.mobhandler'}
+        normalize_recipe_roles(recipe, metadata)
+        self.assertEqual(recipe['outputItems'], [
+            {'key': 'flesh', 'lootable': True, 'dropType': 'normal'},
+            {'key': 'iron', 'chance': 83, 'dropType': 'rare'}])
+        self.assertEqual(set(recipe), {'inputItems', 'outputItems'})
+        expected = copy.deepcopy(recipe)
+        normalize_recipe_roles(recipe, metadata)
+        self.assertEqual(expected, recipe)
+
+    def test_infernal_and_fishing_drops_keep_their_category(self):
+        for identifier, fields, types in (
+                ('mobsinfo.mobhandlerinfernal', ('eliteItems', 'ultraItems', 'infernoItems'),
+                 ('elite', 'ultra', 'inferno')),
+                ('mobsinfo.mobhandlerfishing', ('fishItems', 'junkItems', 'treasureItems'),
+                 ('fish', 'junk', 'treasure'))):
+            recipe = {field: [{'key': field}] for field in fields}
+            normalize_recipe_roles(recipe, {'identifier': identifier})
+            self.assertEqual(recipe, {'outputItems': [
+                {'key': field, 'dropType': drop_type} for field, drop_type in zip(fields, types)]})
+
     def test_display_collections_and_catalyst_conditions_keep_their_roles(self):
         for metadata in ({'identifier': 'botania.manaPool'},
                          {'source': 'team.chisel.compat.nei.RecipeHandlerChisel'},
