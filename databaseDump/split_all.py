@@ -29,6 +29,7 @@ from ore_processing import FIELDS as ORE_PROCESSING_FIELDS, append_flags, read_r
 from bee_identity import BEE_TYPES_BY_RAW_KEY, FIELDS as BEE_FIELDS, bee_identity
 from bounded_json import HARD_MAX_BYTES, DEFAULT_MAX_BYTES, array_pages, encode_json, write_array_pages, write_bounded
 from routing_hash import HASH_ALGORITHM, bucket_id, choose_bucket_count
+from research_unlocks import annotate as annotate_research, scan_triggers_effective, special_unlock
 import data_stability
 
 # Ensure real-time progress output
@@ -813,7 +814,7 @@ def _stack_key(value):
 def research_keys_by_item(data) -> dict:
     """物品 key（研究中出现的写法）→ 研究 Key 列表；只收非虚拟、且有分类的研究。
 
-    命中位置：研究图标（没有贴图资源时）、物品扫描条件、页面产物与页面配方产物。
+    命中位置：研究图标（没有贴图资源时）、生效的物品扫描条件、特殊解锁条件中的物品、页面产物与页面配方产物。
     """
     categories = set(data.get("categories", {}))
     index = defaultdict(list)
@@ -821,7 +822,9 @@ def research_keys_by_item(data) -> dict:
         if research.get("IsVirtual") or research.get("CategoryKey") not in categories:
             continue
         refs = [] if research.get("IconResource") else [research.get("Icon")]
-        refs += research.get("ItemTriggerItems") or []
+        if scan_triggers_effective(research):
+            refs += research.get("ItemTriggerItems") or []
+        refs.append((special_unlock(research.get("Key")) or {}).get("Item"))
         for page in research.get("Pages") or []:
             refs.append(page.get("output"))
             refs += [recipe.get("output") for recipe in page.get("recipes") or [] if isinstance(recipe, dict)]
@@ -2065,7 +2068,8 @@ def do_thaumonomicon(debug: bool):
     输入是 Dumper 的「TC4 Thaumonomicon」导出，顶层 categories / aspects / researches 三段，
     每段是以分类 key、要素 tag、研究 key 为键的映射。输出把每段展开成记录数组并分页：
     每个子目录是数字分页，页内一个顶层数组，便于线上 Lua 用 $unwind 查询。
-    记录原样保留导出器的字段，不做改写；顺序沿用导出（研究按分类、列、行排序）。
+    记录原样保留导出器的字段，不做改写，只给 research_unlocks.py 列出的研究补 SpecialUnlock；
+    顺序沿用导出（研究按分类、列、行排序）。
 
     每次只处理 .env 选择的一个模组：
     - GTNH：排除 addon-mods.json 里的附属，缺少 sourceMod 的旧记录保留；
@@ -2099,7 +2103,7 @@ def do_thaumonomicon(debug: bool):
     rows = {
         "categories": [row for row in data.get("categories", {}).values() if row.get("Key") in used],
         "aspects": list(data.get("aspects", {}).values()) if mod == "GTNH" else [],
-        "researches": researches,
+        "researches": [annotate_research(row) for row in researches],
     }
     for folder, section, field in THAUMONOMICON_SECTIONS:
         output = Path(VERSION) / "Thaumonomicon" / folder

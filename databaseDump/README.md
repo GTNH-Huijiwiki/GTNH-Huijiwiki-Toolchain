@@ -166,6 +166,9 @@ Items 目录缺失、没有分页或分页中没有物品记录时，矿辞处�
 | `Researches/` | `tc4ThaumonomiconResearches` | 研究：坐标、依赖、要素消耗、图标、全部页面 |
 
 记录保持导出器的原字段，按分类、列、行排序。每页严格不超过 2,000,000 字节。
+唯一的补充字段是 `SpecialUnlock`（`{"Text": 说明, "Item": 物品 key}`）：扫描类条件导出器能读到，
+扭曲事件、使用物品等写死在模组代码里的解锁条件读不到，由 [research_unlocks.py](research_unlocks.py)
+按研究 Key 手工标注。整合包或相关模组更新后复核这张表。
 物品与研究的关联由线上 Lua 根据配方数据完成，本工具不做。
 默认任务会包含它，也可单独运行；输入文件缺失或为空时跳过。
 研究的 `Category` 是本地化分类名，`CategoryKey` 是分类 key，对应分类记录的 `Key`。
@@ -741,7 +744,7 @@ Lua 查询一次读取命中名称桶的所有分页，使用 `$objectToArray` �
 属于矿辞的物品带 `oredict` 列表（如 `"oredict": ["ingotSteel", "ingotAnySteel"]`，顺序同导出）：由 `oreDictionary.json`
 反向写回，成员解析与 `OreDictionary/` 页相同（`:32767` 通配展开为已导出的子类型），两边一致；不属于任何矿辞的物品没有该字段。
 有关联的物品还带 `researchKeys`（魔导手册研究 Key）与 `questIds`（任务 ID），规则与线上条目页的查询相同，没有关联则不带：
-研究——非虚拟、有分类的研究，以该物品为图标（没有贴图资源时）、物品扫描条件或页面（配方）产物；物品的 `key` 与 `rawKey`
+研究——非虚拟、有分类的研究，以该物品为图标（没有贴图资源时）、生效的物品扫描条件（有研究要素、非自动解锁的隐藏或失落研究）、`SpecialUnlock` 的物品或页面（配方）产物；物品的 `key` 与 `rawKey`
 按 meta 规则扩展候选（非零 meta 匹配自身与 `:32767`，无 meta 或 `:0` 匹配 base、base:0、base:32767），见 模块:Thaumonomicon 的 related。
 任务——按 BetterQuesting 的匹配规则，不再把堆栈挂到同一 `id:Damage` 的全部 NBT 变体上（实现见 `quest_ids_by_item`）：
 图标与奖励只关联堆栈本身（`betterquesting/itemKeys.json` 给出的精确 key，没有时为 `id` 加非零 `:Damage`）；任务要求关联

@@ -12,6 +12,7 @@ class ItemLinksTest(unittest.TestCase):
     def test_research_positions_and_filters(self):
         data = {'categories': {'BASICS': {}}, 'researches': {
             'A': {'Key': 'A', 'CategoryKey': 'BASICS', 'Icon': 'mod:icon', 'ItemTriggerItems': ['mod:scan:32767'],
+                  'IsHidden': True, 'Aspects': {'aer': 1},
                   'Pages': [{'type': 'smelting', 'output': 'mod:smelt:2'},
                             {'type': 'arcane_crafting', 'recipes': [{'output': {'key': 'mod:nbt:1', 'nbt': '{}'}},
                                                                     {'output': {'enchantment': 'x'}}]}]},
@@ -20,6 +21,22 @@ class ItemLinksTest(unittest.TestCase):
             'D': {'Key': 'D', 'CategoryKey': 'MISSING', 'Icon': 'mod:icon'}}}
         index = research_keys_by_item(data)
         self.assertEqual(dict(index), {'mod:icon': ['A'], 'mod:scan:32767': ['A'], 'mod:smelt:2': ['A'], 'mod:nbt:1': ['A']})
+
+    def test_inert_scan_triggers_are_not_linked(self):
+        # 未隐藏、自动解锁或没有研究要素的研究，扫描条件不起作用。
+        base = {'CategoryKey': 'BASICS', 'IconResource': 'x', 'ItemTriggerItems': ['mod:scan']}
+        data = {'categories': {'BASICS': {}}, 'researches': {
+            'OPEN': {**base, 'Key': 'OPEN', 'Aspects': {'aer': 1}},
+            'AUTO': {**base, 'Key': 'AUTO', 'IsHidden': True, 'IsAutoUnlock': True, 'Aspects': {'aer': 1}},
+            'EMPTY': {**base, 'Key': 'EMPTY', 'IsLost': True, 'Aspects': {}},
+            'LOST': {**base, 'Key': 'LOST', 'IsLost': True, 'Aspects': {'aer': 0}}}}
+        self.assertEqual(dict(research_keys_by_item(data)), {'mod:scan': ['LOST']})
+
+    def test_special_unlock_items_are_linked(self):
+        data = {'categories': {'BASICS': {}}, 'researches': {
+            'AVARICIOUS': {'Key': 'AVARICIOUS', 'CategoryKey': 'BASICS', 'IconResource': 'x'},
+            'BATHSALTS': {'Key': 'BATHSALTS', 'CategoryKey': 'BASICS', 'IconResource': 'x'}}}
+        self.assertEqual(dict(research_keys_by_item(data)), {'Automagy:avaricePearl': ['AVARICIOUS']})
 
     def test_quest_positions_and_damage(self):
         quests = [{'questID': 'q1', 'properties': {'betterquesting': {'icon': {'id': 'mod:a', 'Damage': 0}}},

@@ -88,6 +88,16 @@ class ThaumonomiconPagesTests(unittest.TestCase):
         self.assertEqual(len(self.records('Researches', 'tc4ThaumonomiconResearches')), 4)
 
 
+    def test_special_unlock_is_added_to_listed_researches_only(self):
+        self.write_source({'categories': {'BASICS': {'Key': 'BASICS'}}, 'aspects': {}, 'researches': {
+            key: {'Key': key, 'CategoryKey': 'BASICS'} for key in ('AVARICIOUS', 'ENTEROUTER', 'OTHER')}})
+        split_all.do_thaumonomicon(False)
+        rows = {row['Key']: row for row in self.records('Researches', 'tc4ThaumonomiconResearches')}
+        self.assertEqual(rows['AVARICIOUS']['SpecialUnlock']['Item'], 'Automagy:avaricePearl')
+        self.assertIn('{item}', rows['AVARICIOUS']['SpecialUnlock']['Text'])
+        self.assertEqual(set(rows['ENTEROUTER']['SpecialUnlock']), {'Text'})
+        self.assertNotIn('SpecialUnlock', rows['OTHER'])
+
     def test_public_addon_ids_are_casefolded_registration_ids(self):
         self.assertEqual(addon_mods(), {'twistspacetechnology', 'sciencenotleisure', 'programmablehatches'})
 
