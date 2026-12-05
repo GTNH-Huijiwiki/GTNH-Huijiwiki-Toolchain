@@ -1068,7 +1068,10 @@ def _attach_books(items):
         print("  [Links] 跳过书籍关联：缺少 books 导出")
         return
     from books import attach_book_entries, load_books
-    count, unresolved = attach_book_entries(items, load_books(source))
+    from witchery_book_items import link_witchery_items
+    books = load_books(source)
+    link_witchery_items(books, items)
+    count, unresolved = attach_book_entries(items, books)
     print(f"  [Links] {count:,} items carry bookEntries; {len(unresolved)} references not in the item table")
 
 
@@ -1965,10 +1968,14 @@ def do_books(debug: bool):
         print(f"  跳过缺失的书籍输入: {source}")
         return
     from books import ItemRefs, build_records, load_books
-    refs = ItemRefs(read_items(Path(VERSION) / "Items"))
+    from witchery_book_items import link_witchery_items
+    items = list(read_items(Path(VERSION) / "Items"))
+    refs = ItemRefs(items)
     if not refs.keys:
         raise ValueError("书籍拆分需要先生成 Items 分页：python split_all.py items books")
-    books, entries = build_records(load_books(source), refs)
+    exported = load_books(source)
+    print(f"  {link_witchery_items(exported, items):,} 条巫术书页关联物品按正文补充")
+    books, entries = build_records(exported, refs)
     root = Path(VERSION) / "Books"
     written = write_array_pages(books, {}, "gameBooks", root / "List", HARD_MAX_BYTES)
     print(f"  {len(books)} books -> {len(written)} file(s)")
