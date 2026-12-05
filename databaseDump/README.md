@@ -467,6 +467,15 @@ NEI 的附加槽位。已确认的燃料、灌注台试剂和作物基因提取�
 副产物和掉落写入 `outputItems`；巫师烤炉分别归类燃料、黏土罐与副产物。
 归类保留候选顺序、NBT、概率和不消耗标记，缺少燃料的烤炉保留对应输入空位。
 
+MobsInfo 的生物掉落、精英掉落与钓鱼战利品按类别分字段导出，同一步合并进 `outputItems`，
+类别记在每个产物的 `dropType` 上，按产物反查因此能命中：
+
+| 处理器 | `dropType`（合并顺序） |
+|---|---|
+| `mobsinfo.mobhandler` | `normal`、`rare`、`additional`、`infernal` |
+| `mobsinfo.mobhandlerinfernal` | `elite`、`ultra`、`inferno` |
+| `mobsinfo.mobhandlerfishing` | `fish`、`junk`、`treasure` |
+
 研究站中已写入结果的数据棒、魔力池催化条件及其他展示集合继续保存在 `otherItems`，
 由对应界面解释和显示。已归类的数据可直接用于输入、输出查询。
 
