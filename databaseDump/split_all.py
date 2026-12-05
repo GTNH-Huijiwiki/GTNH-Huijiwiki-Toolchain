@@ -1062,10 +1062,21 @@ def _attach_guide_pages(items):
               f"确实不需要时用 {gscope.SKIP_FLAG}")
 
 
+def _attach_books(items):
+    source = Path(DUMPS_DIR) / "books"
+    if not source.is_dir():
+        print("  [Links] 跳过书籍关联：缺少 books 导出")
+        return
+    from books import attach_book_entries, load_books
+    count, unresolved = attach_book_entries(items, load_books(source))
+    print(f"  [Links] {count:,} items carry bookEntries; {len(unresolved)} references not in the item table")
+
+
 def _attach_item_links(items):
     if local_mod_name() != "GTNH":
         return
     _attach_guide_pages(items)
+    _attach_books(items)
     research_index, quest_index = {}, {}
     thaumonomicon = Path(DUMPS_DIR) / "tc4thaumonomicon.json"
     if thaumonomicon.is_file() and thaumonomicon.stat().st_size:
@@ -1937,6 +1948,41 @@ def do_achievements(debug: bool):
           f"{len(trophies)} trophies")
 
 
+def do_books(debug: bool):
+    """books/*.json -> Books/List/N.json（书籍总目录）、Books/<书籍 id>/N.json（该书的条目与页面）。
+
+    物品引用按 Items 分页换成物品 key，须先运行 items。物品表的 bookEntries 字段用同一套解析
+    （见 _attach_item_links）。书籍引用的贴图在 books/assets，由图片脚本之外单独处理。只有 GTNH 处理。
+    """
+    print("=" * 50)
+    print("[Books]")
+    print("=" * 50)
+    if local_mod_name() != "GTNH":
+        print("  跳过书籍：只属于 GTNH 整合包")
+        return
+    source = Path(DUMPS_DIR) / "books"
+    if not source.is_dir():
+        print(f"  跳过缺失的书籍输入: {source}")
+        return
+    from books import ItemRefs, build_records, load_books
+    refs = ItemRefs(read_items(Path(VERSION) / "Items"))
+    if not refs.keys:
+        raise ValueError("书籍拆分需要先生成 Items 分页：python split_all.py items books")
+    books, entries = build_records(load_books(source), refs)
+    root = Path(VERSION) / "Books"
+    written = write_array_pages(books, {}, "gameBooks", root / "List", HARD_MAX_BYTES)
+    print(f"  {len(books)} books -> {len(written)} file(s)")
+    for book_id, records in entries.items():
+        pages = write_array_pages(records, {}, "gameBookEntries", root / book_id, HARD_MAX_BYTES)
+        written += pages
+        print(f"  {book_id}: {len(records):,} entries -> {len(pages)} file(s)")
+    if not debug:
+        clear_generated_pages(root, {".json"}, keep=written)
+    unresolved = [{"key": key, "nbt": nbt} if nbt else {"key": key} for key, nbt in sorted(refs.unresolved)]
+    Path(AUX_DIR, "books-unresolved.json").write_text(json.dumps(unresolved, ensure_ascii=False, indent=2), "utf-8")
+    print(f"  {len(unresolved)} references not in the item table -> books-unresolved.json")
+
+
 def do_entities(debug: bool):
     """entities.json -> Entities/List/N.json（EntityList 中注册的全部实体）。
 
@@ -2541,6 +2587,7 @@ TASKS = {
     "dimensions": ("Dimensions",   do_dimensions),
     "biomes":     ("Biomes",       do_biomes),
     "achievements": ("Achievements", do_achievements),
+    "books":      ("Books",        do_books),
     "entities":   ("Entities",     do_entities),
     "bees":       ("Bees",         do_bees),
     "guidenh":    ("GuideNH",      do_guidenh),

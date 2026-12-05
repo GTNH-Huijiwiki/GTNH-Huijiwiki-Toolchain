@@ -96,9 +96,9 @@ python data_upload.py --only Thaumonomicon gtnhdimension           # 只上传�
 ```
 
 `--only` 后面跟版本目录下的第一级目录名（`Items`、`ItemNames`、`Recipes`、`OreDictionary`、`Ores`、`Aspects`、`Gtmaterial`、
-`Ticmaterial`、`Thaumonomicon`、`Questbook`、`Biomes`、`Achievements`、`gtnhdimension`），直到下一个 `-` 开头的参数为止。
+`Ticmaterial`、`Thaumonomicon`、`Questbook`、`Biomes`、`Achievements`、`Books`、`gtnhdimension`），直到下一个 `-` 开头的参数为止。
 上传和删除都只限这些目录；版本配置模块仍要等整个版本的数据页都上传完才发布。
-拆分任务与目录的对应：`thaumonomicon` → `Thaumonomicon`，`dimensions` → `gtnhdimension`，`quests` → `Questbook`，`biomes` → `Biomes`，`achievements` → `Achievements`，
+拆分任务与目录的对应：`thaumonomicon` → `Thaumonomicon`，`dimensions` → `gtnhdimension`，`quests` → `Questbook`，`biomes` → `Biomes`，`achievements` → `Achievements`，`books` → `Books`，
 `ticmaterial` → `Ticmaterial`，`gtmaterial` → `Gtmaterial`、`Ores`；`items` 还会刷新 `ItemNames`、`Aspects`。
 Dumper 端可用自动导出的 `tasks` 只导出对应数据（见 GTNH-Dumper README“只导出部分数据”）。
 
@@ -264,6 +264,36 @@ RWG1（类名 `rwg.*`，ID 200–237）与 RWG2（`rwg2.*`，ID 300–329）有�
 原版与其他模组的成就由代码触发，只有图标可作关联，所以这类关联只表示“图标是这个物品”。
 条件只写 `id` 与 `meta`、而物品表中该 rawKey 只有一个带 NBT 的变体时（如历代星门成就要求的任务用纸 `minecraft:paper:1–5`），
 成就与奖杯另带 `conditionItem`（该变体的 key），线上显示条件物品时优先使用。
+
+## 游戏内书籍（Books）
+
+`python split_all.py books` 读 GTNH-Dumper `books` 任务的 `books/*.json`（植物魔法辞典、巫术的各本书、开放式电脑与
+Computronics 手册），默认任务包含它，只有 `MOD_LOCAL_NAME=GTNH` 处理；须先有 Items 分页。
+
+| 目录 | 内容 |
+|---|---|
+| `Books/List/N.json` | 数组 `gameBooks`，每本书一条：`id`、书的物品 `item`、所属模组 `mod`、正文标记 `format`、中英文名、分类、`entryCount` |
+| `Books/<书籍 id>/N.json` | 数组 `gameBookEntries`，每本书一个目录：所属 `book`、书内顺序 `order`、条目 `key`、标题、`pages`，其余字段见 GTNH-Dumper README“游戏内书籍” |
+
+条目 `key` 只在本书内唯一。`format` 决定正文怎样解读：
+
+| `format` | 书 | 正文 |
+|---|---|---|
+| `botania` | 植物魔法辞典 | `&` 格式码，`<br>` 换行 |
+| `minecraftCodes` | 巫术的书页界面各书 | `§` 格式码，换行符 |
+| `witcheryMarkup` | 巫师酿造手册、观察日记 | `[标签]` 标记，书目另带 `templates` |
+| `markdown` | 开放式电脑手册 | Markdown |
+
+Computronics 的页面在游戏里是开放式电脑手册的一部分，并入 `opencomputers`，条目 `key`、分类与跳转目标加
+`computronics/` 前缀。页内以 `/%LANGUAGE%/` 开头的链接相对手册根目录。
+
+书里的物品引用换成物品表的 `key`（NBT 按内容比较，`:32767` 展开为实际子类型）；查不到的保留原 key，
+列在 `source_state/GTNH/<版本>/books-unresolved.json`。
+
+物品表另写 `bookEntries`（`"<书籍 id>:<条目 key>"`，在第一个冒号处切开）：条目的 `displayItems` 与 `linkedItems`
+中列出的物品。图标和页内材料不算关联。
+
+`books/assets` 里的书内贴图不随数据页上传。
 
 ## 实体（Entities）
 
