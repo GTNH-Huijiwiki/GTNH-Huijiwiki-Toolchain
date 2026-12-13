@@ -21,6 +21,16 @@ class ExclusionsTest(unittest.TestCase):
         self.assertEqual(item_family(item('WitchingGadgets:item.WG_CrystalFlask','{fluid:"water"}')),'container')
         self.assertIsNone(item_family(item('WitchingGadgets:item.WG_CrystalFlask')))
 
+    def test_aspect_display_variant_is_dropped(self):
+        listed=item('aspectrecipeindex:aspect','{Aspect:"aer"}','listed')
+        shown=item('aspectrecipeindex:aspect:1','{Aspect:"aer"}','shown')
+        self.assertIsNone(item_family(listed))
+        self.assertEqual(item_family(shown),'aspect_display')
+        policy=ExclusionPolicy([listed,shown],[])
+        self.assertEqual([i['shortKey'] for i in (listed,shown) if policy.keep_item(i)],['listed'])
+        used=ExclusionPolicy([listed,shown],[dict(recipes=[dict(inputItems=[shown],outputItems=['minecraft:stick'])])])
+        self.assertTrue(used.keep_item(shown))
+
     def test_retained_recipe_dependencies_reach_fixed_point(self):
         a=item('ForgeMicroblock:microblock:513','{mat:"a"}')
         b=item('ForgeMicroblock:microblock:514','{mat:"a"}')

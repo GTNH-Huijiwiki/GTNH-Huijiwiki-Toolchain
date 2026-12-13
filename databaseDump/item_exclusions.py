@@ -16,6 +16,7 @@ BANNER = 'banner'
 BOLT = 'bolt'
 CONTAINER = 'container'
 NEI_FLUID_FAMILY = 'nei_fluid'
+ASPECT_DISPLAY = 'aspect_display'
 
 DECORATIVE_REGISTRIES = {
     'ForgeMicroblock:microblock', 'ExtraUtilities:microblocks',
@@ -24,6 +25,8 @@ DECORATIVE_REGISTRIES = {
 BANNER_REGISTRY = 'etfuturum:banner'
 BOLT_REGISTRY = 'TConstruct:BoltPart'
 NEI_FLUID = 'NotEnoughItems:neiFluidDisplay'
+# Damage 1 is the always-visible icon of an aspect in NEI recipe views; damage 0 is the item itself.
+ASPECT_ITEM = 'aspectrecipeindex:aspect'
 # Registry name -> NBT field that marks a filled container.
 CONTAINERS = {
     'gregtech:gt.Volumetric_Flask': 'Fluid',
@@ -33,7 +36,7 @@ CONTAINERS = {
     'WitchingGadgets:item.WG_CrystalFlask': 'fluid',
 }
 OFANIX = 'Ztones:ofanix'
-_FILTERED = DECORATIVE_REGISTRIES | set(CONTAINERS) | {BANNER_REGISTRY, BOLT_REGISTRY, NEI_FLUID}
+_FILTERED = DECORATIVE_REGISTRIES | set(CONTAINERS) | {BANNER_REGISTRY, BOLT_REGISTRY, NEI_FLUID, ASPECT_ITEM}
 
 
 def split_key(key):
@@ -58,7 +61,9 @@ def _field(compound, name):
 
 def family(key, tag):
     """Family of one variant; tag is the nbt_identity value of its NBT."""
-    registry = split_key(key)[0]
+    registry, meta = split_key(key)
+    if registry == ASPECT_ITEM:
+        return ASPECT_DISPLAY if meta == 1 else None
     if registry in DECORATIVE_REGISTRIES:
         return DECORATIVE
     if registry == BOLT_REGISTRY:
