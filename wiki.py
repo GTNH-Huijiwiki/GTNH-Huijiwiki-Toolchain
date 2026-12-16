@@ -76,8 +76,6 @@ def _canonical_namespace(ns: str) -> str:
         "Category": "Category",
         "文件": "File",
         "File": "File",
-        "微件": "Html",
-        "Html": "Html",
     }
     return aliases.get(ns, ns)
 
@@ -90,14 +88,12 @@ _STORAGE_NS = {
     "Gadget definition": "零件定义",
     "Category": "分类",
     "File": "文件",
-    "Html": "微件",
     "模板": "模板",
     "模块": "模块",
     "零件": "零件",
     "零件定义": "零件定义",
     "分类": "分类",
     "文件": "文件",
-    "微件": "微件",
 }
 
 
