@@ -119,6 +119,8 @@ python image_redirect.py --delete-existing
 python image_audit.py                       # 做完再审计一遍，两项“要先删”都应为 0
 ```
 
+只读查询线上文件的 `image_inventory.py`（重传判定）和 `image_audit.py` 经 `wiki_session.py` 发请求：灰机拒绝没有登录会话的接口请求（`huiji-gate-denied`），被拒时自动用 `.env` 里的机器人账号（没有则个人账号）登录后重发，所有线程共用一个会话。
+
 图片脚本默认 4 线程，遇到站点反滥用限速时全部线程暂停（`UPLOAD_RATE_LIMIT_WAIT` 秒，默认 120）后重试；线程别开太多。
 
 ## 不导入维基的组合变体
@@ -343,7 +345,7 @@ wikitext/Data/Versions/<远端模组名>/<版本>/
 ```
 
 输入来自 GTNH-Dumper 复制到 `dumps/betterquesting/` 的源文件（与其他数据同一次导出）：
-`DefaultQuests/`（任务、任务线、`QuestLinesOrder.txt`）和 `lang/zh_CN.lang`。只有 `MOD_LOCAL_NAME=GTNH` 处理，
+`DefaultQuests/`（任务、任务线、`QuestLinesOrder.txt`；整合包 2.9.3 起改为单个 `DefaultQuests.json.gz`，任务线顺序取其中的 `order`）和 `lang/zh_CN.lang`。只有 `MOD_LOCAL_NAME=GTNH` 处理，
 输入缺失时跳过。实现在 `quests.py`，随 `wiki_inventory.py` 与 `data_upload.py` 一起上传；
 原来单独的 `questUpload/` 工具已并入。每页最多 1,800,000 字节，两空格缩进。
 
@@ -572,7 +574,7 @@ WebP 物品数据里的 `iconName` 是实际上传的文件：被同图合并掉
   `redirect`（重定向页，已生效或目标没有文件）、`plain_page`（只剩描述页）。
 - `image_redirect.py`：创建前先查标题，`own_file`/`broken` 默认跳过并汇总为 `CONFLICT`，加 `--delete-existing` 才处理：先删除文件页（连同文件），再只恢复页面文字的各个修订、文件保持删除，最后（文本不对才）写重定向。这样页面 ID 和修订历史保持不变，页面上能看到 delete/undelete 日志。每个标题 3 次请求（删除、列出已删修订、恢复）。
 - `image_upload.py`：上传前先查标题，`redirect`/`broken` 默认跳过并汇总为 `CONFLICT`，加 `--delete-existing` 才先删后传。
-- `image_audit.py`：只读，不登录；上传名字和重定向标题各按类别汇总，`--output` 写出每个类别的清单。
+- `image_audit.py`：只读；上传名字和重定向标题各按类别汇总，`--output` 写出每个类别的清单。
 - `image_redirect.py --recheck`：不看状态库的“已上传”记录，按线上实际状态核对计划里的全部重定向：已生效且目标对的跳过，
   没生效或目标不对的补建（有自己文件的要同时加 `--delete-existing`）。早年写下但没生效的重定向在状态库里是“已上传”，只有这个模式会重做。
 - 安排顺序：先审计，再清理冲突，上传图片，最后建重定向，收尾再审计一遍。不要先上传再回头删，上传占住的名字之后建不了重定向。

@@ -4,6 +4,7 @@
 """
 
 import base64
+import gzip
 import json
 from pathlib import Path
 import re
@@ -165,25 +166,50 @@ def attach_item_keys(record, item_keys):
     return count
 
 
+def read_packed(path):
+    """读取单文件任务书 DefaultQuests.json.gz（整合包 2.9.3 起），返回与目录形式等价的记录。
+
+    questDatabase 的每一项等于目录形式里一个任务文件，questLines 的每一项等于 QuestLine.json，
+    其 quests 列表就是任务线布局；顺序用任务线自带的 order 字段。
+    """
+    with gzip.open(path, "rt", encoding="utf-8-sig") as handle:
+        data = normalize_nbt(json.load(handle))
+    try:
+        quests, lines = list(data["questDatabase"]), list(data["questLines"])
+    except (KeyError, TypeError) as exc:
+        raise ValueError(f"{path}: 不是有效的 DefaultQuests.json.gz（缺少 questDatabase 或 questLines）") from exc
+    return quests, lines
+
+
 def build_records(source, translations, item_keys=None):
     missing, quests, lines = [], {}, {}
     warnings = []
-    for path in sorted((source / "Quests").rglob("*.json")):
-        record = read_record(path)
+    packed = source.is_file()
+    if packed:
+        packed_quests, packed_lines = read_packed(source)
+        quest_records = [(record, source) for record in packed_quests]
+    else:
+        quest_records = [(read_record(path), path) for path in sorted((source / "Quests").rglob("*.json"))]
+    for record, label in quest_records:
         localize(record, "quest", translations, missing)
         if item_keys:
             attach_item_keys(record, item_keys)
         identifier = record["questID"]
         if identifier in quests:
-            raise ValueError(f"重复的任务 ID {identifier}: {path}")
+            raise ValueError(f"重复的任务 ID {identifier}: {label}")
         quests[identifier] = record
-    for path in sorted((source / "QuestLines").glob("*/QuestLine.json")):
-        record = read_record(path)
+    if packed:
+        line_items = [(record, record.pop("quests", [])) for record in packed_lines]
+    else:
+        line_items = []
+        for path in sorted((source / "QuestLines").glob("*/QuestLine.json")):
+            line_items.append((read_record(path),
+                               [read_record(p) for p in sorted(path.parent.glob("*.json")) if p != path]))
+    for record, placements in line_items:
         localize(record, "questline", translations, missing)
         identifier = record["questLineID"]
         if identifier in lines:
-            raise ValueError(f"重复的任务线 ID {identifier}: {path}")
-        placements = [read_record(p) for p in sorted(path.parent.glob("*.json")) if p != path]
+            raise ValueError(f"重复的任务线 ID {identifier}: {source}")
         seen = set()
         for placement in placements:
             quest = placement.get("questID")
@@ -197,10 +223,15 @@ def build_records(source, translations, item_keys=None):
         record["quests"] = sorted(placements, key=lambda placement: placement["questID"])
         lines[identifier] = record
     if not quests or not lines:
-        raise ValueError(f"{source}: 未找到 Quests/**/*.json 或 QuestLines/*/QuestLine.json")
-    order = read_order(source / "QuestLinesOrder.txt")
-    if set(order) != set(lines):
-        raise ValueError("QuestLinesOrder.txt 与 QuestLines 中的任务线 ID 不一致")
+        raise ValueError(f"{source}: 未找到任务或任务线")
+    if packed:
+        order = [record["questLineID"] for record in sorted(lines.values(), key=lambda record: record["order"])]
+        if sorted(record["order"] for record in lines.values()) != list(range(len(lines))):
+            raise ValueError("DefaultQuests.json.gz 中的任务线 order 不是 0..N-1 的排列")
+    else:
+        order = read_order(source / "QuestLinesOrder.txt")
+        if set(order) != set(lines):
+            raise ValueError("QuestLinesOrder.txt 与 QuestLines 中的任务线 ID 不一致")
     for record in quests.values():
         for prerequisite in record.get("preRequisites", []):
             if prerequisite.get("questID") not in quests:
