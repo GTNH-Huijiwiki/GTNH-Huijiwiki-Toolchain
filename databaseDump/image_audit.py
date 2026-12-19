@@ -1,7 +1,7 @@
 """
 image_audit.py
 只读审计：当前计划里每个待上传名字和每个待建重定向名字，在线上现在是什么状态。
-不登录、不写任何东西。结果按类别汇总，--output 可把每个类别的标题清单写成 JSON。
+不写任何东西；接口拒绝匿名请求时用 .env 里的账号登录后重发（见 wiki_session.py）。结果按类别汇总，--output 可把每个类别的标题清单写成 JSON。
 
 用法（--kind items|entities，默认 items）:
     python image_audit.py
@@ -22,10 +22,9 @@ import json
 import os
 import sys
 import threading
-import urllib.parse
-import urllib.request
 
 import image_files
+import wiki_session
 from image_kinds import kind_from_argv, kind_paths, kind_plan
 from image_version import require_source
 
@@ -52,19 +51,11 @@ def _load_dotenv():
 
 _load_dotenv()
 
-BASE = os.environ.get("BASE_URL", "https://gtnh.huijiwiki.com/api.php").replace("http://", "https://")
-AUTHKEY = os.environ.get("AUTHKEY", "")
 KIND = kind_from_argv()
 DUMPS_DIR, INVENTORY_DB, _ICONS_DIR, NEW_CSV = kind_paths(KIND, os.path.dirname(os.path.abspath(__file__)))
 
 
-def post(params: dict) -> dict:
-    request = urllib.request.Request(
-        BASE, data=urllib.parse.urlencode(params).encode(),
-        headers={"X-authkey": AUTHKEY, "User-Agent": "WikiBot/1.0",
-                 "Content-Type": "application/x-www-form-urlencoded"})
-    with urllib.request.urlopen(request, timeout=60) as response:
-        return json.loads(response.read())
+post = wiki_session.post
 
 
 def audit(titles: list[str], threads: int) -> dict[str, str]:

@@ -31,6 +31,7 @@ from pathlib import Path
 from PIL import Image
 
 from icon_names import directory_renames, icon_stem, local_path
+import wiki_session
 
 FINGERPRINT_SIZE = 32
 MEAN_LIMIT = 1.0
@@ -205,13 +206,7 @@ def record_stability(sources, replace=False) -> dict:
 # ── 线上查询 ──────────────────────────────────────────────────
 
 def _api(params: dict) -> dict:
-    base = os.environ.get('BASE_URL', 'https://gtnh.huijiwiki.com/api.php').replace('http://', 'https://', 1)
-    data = urllib.parse.urlencode(dict(params, format='json', formatversion='2')).encode()
-    request = urllib.request.Request(base, data=data, headers={
-        'X-authkey': os.environ.get('AUTHKEY', ''), 'User-Agent': 'WikiBot/1.0',
-        'Content-Type': 'application/x-www-form-urlencoded'})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return json.loads(response.read())
+    return wiki_session.post(dict(params, formatversion='2'))
 
 
 def wiki_files(names, threads=8) -> dict[str, dict]:
@@ -223,12 +218,16 @@ def wiki_files(names, threads=8) -> dict[str, dict]:
     def query(batch):
         for attempt in range(3):
             try:
-                return batch, _api(dict(action='query', titles='|'.join('File:' + n for n in batch),
-                                        prop='imageinfo', iiprop='sha1|url|size'))
+                data = _api(dict(action='query', titles='|'.join('File:' + n for n in batch),
+                                 prop='imageinfo', iiprop='sha1|url|size'))
             except OSError:
                 if attempt == 2:
                     raise
                 time.sleep(2 * (attempt + 1))
+                continue
+            if 'query' not in data:
+                raise RuntimeError(f"接口没有返回查询结果: {json.dumps(data.get('error', data), ensure_ascii=False)[:300]}")
+            return batch, data
 
     result = {}
     with ThreadPoolExecutor(max_workers=threads) as pool:

@@ -1078,6 +1078,15 @@ def _attach_books(items):
     print(f"  [Links] {count:,} items carry bookEntries; {len(unresolved)} references not in the item table")
 
 
+def _quest_book(source: Path):
+    """Dumper 复制的任务书：旧版是 DefaultQuests 目录，2.9.3 起是单文件 DefaultQuests.json.gz；都没有返回 None。"""
+    for name in ("DefaultQuests", "DefaultQuests.json.gz"):
+        candidate = source / name
+        if candidate.is_dir() or candidate.is_file():
+            return candidate
+    return None
+
+
 def _attach_item_links(items):
     if local_mod_name() != "GTNH":
         return
@@ -1088,10 +1097,11 @@ def _attach_item_links(items):
     if thaumonomicon.is_file() and thaumonomicon.stat().st_size:
         research_index = research_keys_by_item(json.loads(thaumonomicon.read_text(encoding="utf-8")))
     source = Path(DUMPS_DIR) / "betterquesting"
-    if (source / "DefaultQuests").is_dir():
+    quest_book = _quest_book(source)
+    if quest_book:
         from quests import build_records, read_lang
         lang = source / "lang/zh_CN.lang"
-        _, quests, _, _ = build_records(source / "DefaultQuests", read_lang(lang) if lang.is_file() else {})
+        _, quests, _, _ = build_records(quest_book, read_lang(lang) if lang.is_file() else {})
         keys_file = source / "itemKeys.json"
         item_keys = json.loads(keys_file.read_text(encoding="utf-8")) if keys_file.is_file() else None
         quest_index = quest_ids_by_item(quests, item_keys)
@@ -2132,7 +2142,8 @@ def do_quests(debug: bool):
     if local_mod_name() != "GTNH":
         print("跳过任务书：只属于 GTNH 整合包")
         return
-    if not (source / "DefaultQuests").is_dir() or not (source / "lang/zh_CN.lang").is_file():
+    quest_book = _quest_book(source)
+    if quest_book is None or not (source / "lang/zh_CN.lang").is_file():
         print(f"跳过缺失的任务书输入: {source}")
         return
     # Dumper 记录的任务物品 key（带 NBT 的奖励等），旧导出没有时照旧只用 id:Damage。
@@ -2152,7 +2163,7 @@ def do_quests(debug: bool):
             if entry.get("icon") not in known:
                 entry["icon"] = None
         print(f"  [Quests] {dropped} 个任务物品 key 不在物品表中，改用 id:Damage")
-    result = export_quests(source / "DefaultQuests", source / "lang/zh_CN.lang", Path(VERSION), dry_run=debug,
+    result = export_quests(quest_book, source / "lang/zh_CN.lang", Path(VERSION), dry_run=debug,
                            item_keys=item_keys)
     print(f"  [Quests] {result['questLines']} quest lines, {result['quests']} quests -> "
           f"QuestLines {result['pages']['QuestLines']} / Quests {result['pages']['Quests']} file(s)")
