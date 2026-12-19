@@ -54,4 +54,5 @@
 - GuideNH 页面属于“数据页”：`split_all.py`（默认全流程含 `guidenh` 任务）→ `wiki_inventory.py` → `data_upload.py` 会一起处理，
   `data_upload.py --only GuideNH` 只处理它们。指南的图片是 `--kind guidenh`，按“上传图片”的规矩，用户明确说了才运行 `image_upload.py --kind guidenh`。
   `指南:GuideNH/` 前缀下的页面全部由任务生成，线上多余的会被列为待删除，不要在这个前缀下手工建页面。
-- `image_inventory.py` 只读线上、不写线上，可以在核对时运行；它会改写仓库跟踪的 `databaseDump/image_inventory.db`，是否提交仍听用户安排。
+- `image_inventory.py` 只读线上、不写线上，可以在核对时运行；它会改写仓库跟踪的 `databaseDump/image_inventory.db`。
+- `databaseDump/image_inventory.db` 是图片上传与重定向状态，由 Git LFS 管理，**要提交**：每次图片上传、重定向做完后，把它作为单独一个提交（分支、PR 照常走）推上去，其他维护者才能复用状态而不重复比对。上传前只是只读核对产生的改动可以不提交。
