@@ -52,6 +52,12 @@ class ResolveStackKeysTest(unittest.TestCase):
                          ["chisel:chisel", "ifu:kit:2", None, "gs:plate:100",
                           "aspectrecipeindex:aspect_Aer", None])
 
+    def test_wildcard_of_an_item_with_only_nbt_variants(self):
+        record = {"tasks": [{"index": 0, "requiredItems": [{"id": "Botania:twigWand", "Damage": 32767}]}]}
+        published = {"Botania:twigWand_b": "Botania:twigWand", "Botania:twigWand_a": "Botania:twigWand"}
+        self.assertEqual(resolve_stack_keys(record, published), 1)
+        self.assertEqual(record["tasks"][0]["requiredItems"][0]["key"], "Botania:twigWand_a")
+
 
 if __name__ == "__main__":
     unittest.main()

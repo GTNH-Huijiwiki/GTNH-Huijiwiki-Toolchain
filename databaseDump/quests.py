@@ -185,14 +185,22 @@ def _quest_stacks(record):
 
 
 def _lowest_variants(published):
-    """注册名 -> 物品库中元数据最小的 key。"""
+    """注册名 -> 物品库中元数据最小的 key。
+
+    published 是 key -> rawKey 的映射时，只有 NBT 变体的注册名（如树枝魔杖）取第一个变体。
+    """
     lowest = {}
     for key in published:
         registry, separator, meta = key.rpartition(":")
         if separator and ":" in registry and meta.isdigit():
             if registry not in lowest or int(meta) < lowest[registry][0]:
                 lowest[registry] = (int(meta), key)
-    return {registry: key for registry, (_, key) in lowest.items()}
+    variants = {registry: key for registry, (_, key) in lowest.items()}
+    if isinstance(published, dict):
+        for key in sorted(published):
+            if published[key]:
+                variants.setdefault(published[key], key)
+    return variants
 
 
 def resolve_stack_keys(record, published, renamed=None, lowest=None):

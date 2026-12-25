@@ -2131,12 +2131,12 @@ def do_thaumonomicon(debug: bool):
         print(f"  [Thaumonomicon/{folder}] {len(rows[section]):,} records -> {len(written)} file(s)")
 
 
-def _published_item_keys() -> set:
-    """本版本 items 任务写出的全部物品 key；还没有输出时为空。"""
-    keys = set()
+def _published_item_keys() -> dict:
+    """本版本 items 任务写出的全部物品 key -> rawKey；还没有输出时为空。"""
+    keys = {}
     for path in Path(VERSION, "Items").rglob("*.json"):
-        keys.update(item["key"] for item in json.loads(path.read_text(encoding="utf-8")).get("items", [])
-                    if item.get("key"))
+        keys.update((item["key"], item.get("rawKey")) for item in
+                    json.loads(path.read_text(encoding="utf-8")).get("items", []) if item.get("key"))
     return keys
 
 
