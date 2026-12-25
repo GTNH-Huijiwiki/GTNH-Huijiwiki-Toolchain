@@ -2131,6 +2131,15 @@ def do_thaumonomicon(debug: bool):
         print(f"  [Thaumonomicon/{folder}] {len(rows[section]):,} records -> {len(written)} file(s)")
 
 
+def _published_item_keys() -> set:
+    """本版本 items 任务写出的全部物品 key；还没有输出时为空。"""
+    keys = set()
+    for path in Path(VERSION, "Items").rglob("*.json"):
+        keys.update(item["key"] for item in json.loads(path.read_text(encoding="utf-8")).get("items", [])
+                    if item.get("key"))
+    return keys
+
+
 def do_quests(debug: bool):
     """dumps/betterquesting -> Questbook/QuestLines/N.json、Questbook/Quests/N.json（任务书，整合包整体所有）。
 
@@ -2150,9 +2159,16 @@ def do_quests(debug: bool):
     keys_file = source / "itemKeys.json"
     item_keys = json.loads(keys_file.read_text(encoding="utf-8")) if keys_file.is_file() else None
     panel = Path(DUMPS_DIR) / "advitempanel.json"
+    panel_items = json.loads(panel.read_text(encoding="utf-8")).get("shortKey", []) if panel.is_file() else []
+    # 物品库按要素英文名改过要素展示物品的 key（见 _fix_aspectrecipeindex_keys），任务堆栈要跟着改。
+    renamed = {item["shortKey"]: f"aspectrecipeindex:aspect_{item['originalName']}" for item in panel_items
+               if item.get("key") == "aspectrecipeindex:aspect" and item.get("originalName")}
+    published = _published_item_keys()
+    if not published:
+        print("  [Quests] 没有本版本的 Items 输出，任务堆栈 key 不与物品库对齐；先运行 split_all.py items")
     if item_keys and panel.is_file():
         # 少数物品的 NBT 在扫描后仍会被游戏改写，key 对不上物品表；只保留物品表中有的 key，其余照旧显示基础物品。
-        known = {item.get("shortKey") for item in json.loads(panel.read_text(encoding="utf-8")).get("shortKey", [])}
+        known = {item.get("shortKey") for item in panel_items}
         dropped = 0
         for entry in item_keys.values():
             for kind in ("tasks", "rewards"):
@@ -2164,7 +2180,7 @@ def do_quests(debug: bool):
                 entry["icon"] = None
         print(f"  [Quests] {dropped} 个任务物品 key 不在物品表中，改用 id:Damage")
     result = export_quests(quest_book, source / "lang/zh_CN.lang", Path(VERSION), dry_run=debug,
-                           item_keys=item_keys)
+                           item_keys=item_keys, published=published, renamed=renamed)
     print(f"  [Quests] {result['questLines']} quest lines, {result['quests']} quests -> "
           f"QuestLines {result['pages']['QuestLines']} / Quests {result['pages']['Quests']} file(s)")
     if result["missing"]:

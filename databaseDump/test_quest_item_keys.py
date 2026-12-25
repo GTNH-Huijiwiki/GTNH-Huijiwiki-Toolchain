@@ -1,6 +1,6 @@
 import unittest
 
-from quests import attach_item_keys
+from quests import attach_item_keys, resolve_stack_keys
 
 
 class QuestItemKeysTest(unittest.TestCase):
@@ -33,6 +33,24 @@ class QuestItemKeysTest(unittest.TestCase):
     def test_missing_quest_is_untouched(self):
         record = self.record()
         self.assertEqual(attach_item_keys(record, {}), 0)
+
+
+class ResolveStackKeysTest(unittest.TestCase):
+    def test_keys_the_item_table_rewrote(self):
+        stacks = [{"id": "chisel:chisel", "Damage": 32767},
+                  {"id": "ifu:kit", "Damage": 32767},
+                  {"id": "minecraft:stone", "Damage": 1},
+                  {"id": "gs:plate", "Damage": 100, "key": "gs:plate:100_gLuB0gegBqh1aRe"},
+                  {"id": "aspectrecipeindex:aspect", "Damage": 0, "key": "aspectrecipeindex:aspect_abc"},
+                  {"id": "missing:item", "Damage": 32767}]
+        record = {"tasks": [{"index": 0, "requiredItems": stacks}]}
+        published = {"chisel:chisel", "ifu:kit:10", "ifu:kit:2", "minecraft:stone:1", "gs:plate:100",
+                     "aspectrecipeindex:aspect_Aer"}
+        renamed = {"aspectrecipeindex:aspect_abc": "aspectrecipeindex:aspect_Aer"}
+        self.assertEqual(resolve_stack_keys(record, published, renamed), 4)
+        self.assertEqual([stack.get("key") for stack in stacks],
+                         ["chisel:chisel", "ifu:kit:2", None, "gs:plate:100",
+                          "aspectrecipeindex:aspect_Aer", None])
 
 
 if __name__ == "__main__":

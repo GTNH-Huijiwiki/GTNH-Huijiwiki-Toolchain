@@ -166,6 +166,61 @@ def attach_item_keys(record, item_keys):
     return count
 
 
+# 空 NBT（nbt: "{}"）的固定哈希后缀；物品库中已有裸 key 以外的情况会退行掉它。
+_EMPTY_NBT_SUFFIX = "_gLuB0gegBqh1aRe"
+_WILDCARD = 32767
+
+
+def _quest_stacks(record):
+    """任务里会按物品记录显示的堆栈：图标、物品要求、奖励与可选奖励。"""
+    icon = record.get("properties", {}).get("betterquesting", {}).get("icon")
+    if isinstance(icon, dict):
+        yield icon
+    for kind, fields in (("tasks", ("requiredItems",)), ("rewards", ("rewards", "choices"))):
+        for part in _values(record.get(kind)):
+            if not isinstance(part, dict):
+                continue
+            for field in fields:
+                yield from (stack for stack in _values(part.get(field)) if isinstance(stack, dict))
+
+
+def _lowest_variants(published):
+    """注册名 -> 物品库中元数据最小的 key。"""
+    lowest = {}
+    for key in published:
+        registry, separator, meta = key.rpartition(":")
+        if separator and ":" in registry and meta.isdigit():
+            if registry not in lowest or int(meta) < lowest[registry][0]:
+                lowest[registry] = (int(meta), key)
+    return {registry: key for registry, (_, key) in lowest.items()}
+
+
+def resolve_stack_keys(record, published, renamed=None, lowest=None):
+    """物品库里查不到的堆栈，把对应记录的 key 写到 key 字段；返回写入数。
+
+    任务书存的是游戏里的写法，与物品库的 key 有三处不同：任意元数据（:32767）、空 NBT 的哈希后缀
+    （物品库退行为裸 key）、要素展示物品（物品库按要素英文名改过 key，由 renamed 给出）。
+    """
+    renamed = renamed or {}
+    lowest = _lowest_variants(published) if lowest is None else lowest
+    count = 0
+    for stack in _quest_stacks(record):
+        if not isinstance(stack.get("id"), str):
+            continue
+        key = stack.get("key") or _plain_key(stack)
+        if key in published:
+            continue
+        found = renamed.get(key)
+        if not found and key.endswith(_EMPTY_NBT_SUFFIX):
+            found = key[:-len(_EMPTY_NBT_SUFFIX)]
+        if not found and int(stack.get("Damage") or 0) == _WILDCARD and not stack.get("key"):
+            found = stack["id"] if stack["id"] in published else lowest.get(stack["id"])
+        if found in published:
+            stack["key"] = found
+            count += 1
+    return count
+
+
 def read_packed(path):
     """读取单文件任务书 DefaultQuests.json.gz（整合包 2.9.3 起），返回与目录形式等价的记录。
 
@@ -181,7 +236,7 @@ def read_packed(path):
     return quests, lines
 
 
-def build_records(source, translations, item_keys=None):
+def build_records(source, translations, item_keys=None, published=None, renamed=None):
     missing, quests, lines = [], {}, {}
     warnings = []
     packed = source.is_file()
@@ -190,10 +245,13 @@ def build_records(source, translations, item_keys=None):
         quest_records = [(record, source) for record in packed_quests]
     else:
         quest_records = [(read_record(path), path) for path in sorted((source / "Quests").rglob("*.json"))]
+    lowest = _lowest_variants(published) if published else {}
     for record, label in quest_records:
         localize(record, "quest", translations, missing)
         if item_keys:
             attach_item_keys(record, item_keys)
+        if published:
+            resolve_stack_keys(record, published, renamed, lowest)
         identifier = record["questID"]
         if identifier in quests:
             raise ValueError(f"重复的任务 ID {identifier}: {label}")
@@ -269,8 +327,8 @@ def pretty_array_pages(records, field, max_bytes=DEFAULT_MAX_BYTES):
 
 
 def export_quests(source, lang, destination, *, max_bytes=DEFAULT_MAX_BYTES,
-                  strict_translations=False, dry_run=False, item_keys=None):
-    lines, quests, missing, warnings = build_records(source, read_lang(lang), item_keys)
+                  strict_translations=False, dry_run=False, item_keys=None, published=None, renamed=None):
+    lines, quests, missing, warnings = build_records(source, read_lang(lang), item_keys, published, renamed)
     if missing and strict_translations:
         raise ValueError(f"缺少 {len(missing)} 项汉化，例如 {missing[0]}")
     # 两类页面全部完成解析、引用校验和字节限制检查后再写入。
