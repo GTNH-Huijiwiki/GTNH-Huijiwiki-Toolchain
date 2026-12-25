@@ -209,6 +209,12 @@ def _api(params: dict) -> dict:
     return wiki_session.post(dict(params, formatversion='2'))
 
 
+def _file_of(url: str) -> str:
+    """原图地址里的文件名，按 canonical_file 归一。"""
+    from item_names import canonical_file
+    return canonical_file(urllib.parse.unquote(url.rsplit('/', 1)[-1]))
+
+
 def wiki_files(names, threads=8) -> dict[str, dict]:
     """文件名 → {'sha1', 'url', 'size'}；线上不存在的不返回。每批 50 个标题，多线程并发查询。"""
     from item_names import canonical_file
@@ -235,7 +241,8 @@ def wiki_files(names, threads=8) -> dict[str, dict]:
             by_title = {canonical_file(p['title'].split(':', 1)[1]): p for p in data['query']['pages']}
             for name in batch:
                 info = (by_title.get(canonical_file(name), {}).get('imageinfo') or [None])[0]
-                if info:
+                # 重定向页也会返回 imageinfo，但指向目标文件：这个名字下并没有自己的文件，原图地址取不到。
+                if info and _file_of(info['url']) == canonical_file(name):
                     result[name] = {'sha1': info['sha1'], 'url': info['url'],
                                     'size': (info.get('width'), info.get('height'))}
             if done % 100 == 0:
