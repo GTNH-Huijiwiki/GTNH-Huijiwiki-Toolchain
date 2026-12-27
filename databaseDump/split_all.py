@@ -1078,6 +1078,18 @@ def _attach_books(items):
     print(f"  [Links] {count:,} items carry bookEntries; {len(unresolved)} references not in the item table")
 
 
+def _attach_components(items):
+    """开放式电脑：物品能提供的组件名 → 物品的 ocComponents，见 opencomputers.py。"""
+    source = Path(DUMPS_DIR) / "ocapi.json"
+    if not source.is_file() or not source.stat().st_size:
+        print("  [Links] 跳过组件关联：缺少 ocapi.json")
+        return
+    from books import ItemRefs
+    from opencomputers import attach_components, build_records
+    _, components, _ = build_records(json.loads(source.read_text(encoding="utf-8")), ItemRefs(items))
+    print(f"  [Links] {attach_components(items, components):,} items carry ocComponents")
+
+
 def _quest_book(source: Path):
     """Dumper 复制的任务书：旧版是 DefaultQuests 目录，2.9.3 起是单文件 DefaultQuests.json.gz；都没有返回 None。"""
     for name in ("DefaultQuests", "DefaultQuests.json.gz"):
@@ -1092,6 +1104,7 @@ def _attach_item_links(items):
         return
     _attach_guide_pages(items)
     _attach_books(items)
+    _attach_components(items)
     research_index, quest_index = {}, {}
     thaumonomicon = Path(DUMPS_DIR) / "tc4thaumonomicon.json"
     if thaumonomicon.is_file() and thaumonomicon.stat().st_size:
@@ -2003,6 +2016,41 @@ def do_books(debug: bool):
     print(f"  {len(unresolved)} references not in the item table -> books-unresolved.json")
 
 
+def do_opencomputers(debug: bool):
+    """ocapi.json -> OpenComputers/{Methods,Components,Values}/N.json（开放式电脑的接口，见 opencomputers.py）。
+
+    提供组件的物品按 Items 分页换成物品 key，须先运行 items。只有 GTNH 处理。
+    """
+    print("=" * 50)
+    print("[OpenComputers]")
+    print("=" * 50)
+    if local_mod_name() != "GTNH":
+        print("  跳过开放式电脑接口：只属于 GTNH 整合包")
+        return
+    source = Path(DUMPS_DIR) / "ocapi.json"
+    if not source.is_file() or source.stat().st_size == 0:
+        print(f"  跳过缺失或空的接口输入: {source}")
+        return
+    from books import ItemRefs
+    from opencomputers import build_records
+    refs = ItemRefs(read_items(Path(VERSION) / "Items"))
+    if not refs.keys:
+        raise ValueError("开放式电脑接口拆分需要先生成 Items 分页：python split_all.py items opencomputers")
+    methods, components, values = build_records(json.loads(source.read_text(encoding="utf-8")), refs)
+    root = Path(VERSION) / "OpenComputers"
+    written = []
+    for folder, field, records in (("Methods", "ocMethods", methods), ("Components", "ocComponents", components),
+                                   ("Values", "ocValues", values)):
+        written += write_array_pages(records, {}, field, root / folder, HARD_MAX_BYTES)
+    if not debug:
+        clear_generated_pages(root, {".json"}, keep=written)
+    unresolved = [{"key": key, "nbt": nbt} if nbt else {"key": key} for key, nbt in sorted(refs.unresolved)]
+    Path(AUX_DIR, "opencomputers-unresolved.json").write_text(
+        json.dumps(unresolved, ensure_ascii=False, indent=2), "utf-8")
+    print(f"  {len(methods):,} methods, {len(components)} components, {len(values)} values -> {len(written)} file(s)")
+    print(f"  {len(unresolved)} providers not in the item table -> opencomputers-unresolved.json")
+
+
 def do_entities(debug: bool):
     """entities.json -> Entities/List/N.json（EntityList 中注册的全部实体）。
 
@@ -2627,6 +2675,7 @@ TASKS = {
     "achievements": ("Achievements", do_achievements),
     "books":      ("Books",        do_books),
     "entities":   ("Entities",     do_entities),
+    "opencomputers": ("OpenComputers", do_opencomputers),
     "bees":       ("Bees",         do_bees),
     "guidenh":    ("GuideNH",      do_guidenh),
 }
