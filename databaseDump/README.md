@@ -96,9 +96,9 @@ python data_upload.py --only Thaumonomicon gtnhdimension           # 只上传�
 ```
 
 `--only` 后面跟版本目录下的第一级目录名（`Items`、`ItemNames`、`Recipes`、`OreDictionary`、`Ores`、`Aspects`、`Gtmaterial`、
-`Ticmaterial`、`Thaumonomicon`、`Questbook`、`Biomes`、`Achievements`、`Books`、`gtnhdimension`），直到下一个 `-` 开头的参数为止。
+`Ticmaterial`、`Thaumonomicon`、`Questbook`、`Biomes`、`Achievements`、`Books`、`OpenComputers`、`gtnhdimension`），直到下一个 `-` 开头的参数为止。
 上传和删除都只限这些目录；版本配置模块仍要等整个版本的数据页都上传完才发布。
-拆分任务与目录的对应：`thaumonomicon` → `Thaumonomicon`，`dimensions` → `gtnhdimension`，`quests` → `Questbook`，`biomes` → `Biomes`，`achievements` → `Achievements`，`books` → `Books`，
+拆分任务与目录的对应：`thaumonomicon` → `Thaumonomicon`，`dimensions` → `gtnhdimension`，`quests` → `Questbook`，`biomes` → `Biomes`，`achievements` → `Achievements`，`books` → `Books`，`opencomputers` → `OpenComputers`，
 `ticmaterial` → `Ticmaterial`，`gtmaterial` → `Gtmaterial`、`Ores`；`items` 还会刷新 `ItemNames`、`Aspects`。
 Dumper 端可用自动导出的 `tasks` 只导出对应数据（见 GTNH-Dumper README“只导出部分数据”）。
 
@@ -300,6 +300,28 @@ Computronics 的页面在游戏里是开放式电脑手册的一部分，并入 
 中列出的物品。图标和页内材料不算关联。
 
 `books/assets` 里的书内贴图不随数据页上传。
+
+## 开放式电脑接口（OpenComputers）
+
+`python split_all.py opencomputers` 读 GTNH-Dumper `ocapi` 任务的 `ocapi.json`，默认任务包含它，只有 `MOD_LOCAL_NAME=GTNH`
+处理，须先有 Items 分页：
+
+| 目录 | 页内数组 | 内容 |
+|---|---|---|
+| `OpenComputers/Methods/N.json` | `ocMethods` | 函数：主键 `id`（`实现类#Lua 函数名`）、英文原文 `doc`、`docHash`、`codeHash`、来源模组 `mod`、`direct`、`limit`、`forwarders` 等 |
+| `OpenComputers/Components/N.json` | `ocComponents` | 组件：`name`、`class`、`kind`（`block` / `adapter` / `item` / `device`）、`hosts`、提供它的物品 key `providers`、`methods`（函数名 → 主键） |
+| `OpenComputers/Values/N.json` | `ocValues` | 函数返回的对象（文件句柄等）上的函数 |
+
+`items` 任务同样读 `ocapi.json`，给能提供组件的物品加 `ocComponents`（组件名列表，即上表 `providers` 的反向索引）。
+没有函数的组件不记；线缆、管道和机器外壳的 `gt_machine`（没有 `getEUStored`）也不记。
+
+中文说明不随版本走：维基上的标注表 `Data:OpenComputers/ApiNotes/0.tabx` 只有一份，按主键对应函数，人工在线维护，
+工具链不生成也不上传它（列：`id`、`call`、`returns`、`zh`、`note`、`docHash`、`codeHash`）。版本更新、数据页拆好后核对：
+
+```bash
+python opencomputers.py notes                          # 只读：新增、原文或实现变了、删掉的函数
+python opencomputers.py notes --output ApiNotes.tabx   # 另存一份补齐空哈希的表，看过后用 wiki.py 推送
+```
 
 ## 实体（Entities）
 
